@@ -1,0 +1,11 @@
+# Optional heavy local-only Vector RAG dependencies (FAISS + local HuggingFace embeddings)
+# Install locally with: pip install -r requirements.txt -r requirements-local-rag.txt
+langchain==0.2.1
+langchain-community==0.2.1
+langchain-huggingface==0.0.3
+langchain-groq
+torch
+transformers
+sentence-transformers
+accelerate
+faiss-cpu==1.8.0

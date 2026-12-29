@@ -1,0 +1,9 @@
+**/node_modules
+**/__pycache__
+**/*.pyc
+rag/data/*.db
+rag/faiss_index
+ecommerce-website/dist
+**/.env
+**/.env.local
+.git

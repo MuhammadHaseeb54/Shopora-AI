@@ -1,9 +1,15 @@
 import logging
 import os
 import re
+import sys
 from typing import Any, Dict, List, Optional
 
+import httpx
 from dotenv import load_dotenv
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
 import database
 
@@ -11,9 +17,14 @@ load_dotenv()
 
 logger = logging.getLogger("novashop.rag")
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-FAISS_INDEX_PATH = os.path.join(SCRIPT_DIR, "faiss_index")
+SCRIPT_DIR = _SCRIPT_DIR
+FAISS_INDEX_PATH = (
+    "/tmp/faiss_index"
+    if os.getenv("VERCEL")
+    else os.path.join(SCRIPT_DIR, "faiss_index")
+)
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 # Optional LangChain / FAISS / HuggingFace / Groq imports
 LANGCHAIN_AVAILABLE = False
@@ -107,15 +118,25 @@ class RAGService:
         return docs
 
     def _initialize_pipeline(self):
+        groq_key = os.getenv("GROQ_API_KEY")
+
         if not LANGCHAIN_AVAILABLE:
+            if groq_key:
+                self.mode = "groq_rag"
+                self.warning = None
+                logger.info(
+                    "Initialized lightweight Groq RAG mode (%s) over SQLite catalog.",
+                    GROQ_MODEL,
+                )
+                return
             self.warning = (
-                "LangChain/FAISS/HuggingFace packages not installed. "
-                "Install rag/requirements.txt for vector RAG + Groq LLM."
+                "GROQ_API_KEY not configured in environment. "
+                "Running grounded lexical RAG over the live SQLite catalog."
             )
             self.mode = "lexical_fallback"
             return
 
-        if not os.getenv("GROQ_API_KEY"):
+        if not groq_key:
             self.warning = (
                 "GROQ_API_KEY not configured in environment. "
                 "Running grounded lexical fallback until GROQ_API_KEY is set."
@@ -330,7 +351,7 @@ ANSWER:
                 "mode": self.mode,
             }
 
-        # Grounded lexical retrieval fallback
+        # Grounded lexical retrieval (optionally paired with direct Groq REST LLM)
         products = self._lexical_retrieve(
             query_text,
             max_price=eff_max,
@@ -338,6 +359,16 @@ ANSWER:
             category=category,
             limit=4,
         )
+
+        if self.mode == "groq_rag" and os.getenv("GROQ_API_KEY"):
+            llm_reply = self._call_groq_chat(query_text, products[:4], history)
+            if llm_reply:
+                return {
+                    "response": llm_reply,
+                    "products": products[:3],
+                    "sources": [str(p["id"]) for p in products[:3]],
+                    "mode": self.mode,
+                }
 
         if not products:
             budget_note = f" under ${eff_max:.0f}" if eff_max is not None else ""
@@ -380,6 +411,67 @@ ANSWER:
             "sources": [str(p["id"]) for p in products[:3]],
             "mode": self.mode,
         }
+
+    def _call_groq_chat(
+        self,
+        query_text: str,
+        products: List[Dict[str, Any]],
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> Optional[str]:
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            return None
+        context_lines = []
+        for p in products:
+            feats = ", ".join(p.get("features", [])[:4])
+            context_lines.append(
+                f"- {p['name']} (Brand: {p.get('brand', '')}, Category: {p['category']}, "
+                f"Price: ${p['price']:.2f}, Rating: {p['rating']:.1f}/5, "
+                f"InStock: {p.get('inStock', True)}, Features: {feats}): {p.get('description', '')}"
+            )
+        context_str = (
+            "\n".join(context_lines)
+            if context_lines
+            else "No matching products found in the catalog for these constraints."
+        )
+        messages: List[Dict[str, str]] = [
+            {
+                "role": "system",
+                "content": (
+                    "You are ShopBot, an expert AI shopping concierge for Shopora AI. "
+                    "Answer strictly using the PRODUCT CONTEXT provided. Never invent products, prices, "
+                    "or specifications. Briefly explain why each recommended product fits the shopper's request.\n\n"
+                    f"PRODUCT CONTEXT:\n{context_str}"
+                ),
+            }
+        ]
+        if history:
+            for turn in history[-6:]:
+                role = "assistant" if turn.get("role") == "assistant" else "user"
+                messages.append({"role": role, "content": str(turn.get("content", ""))})
+        messages.append({"role": "user", "content": query_text})
+
+        try:
+            resp = httpx.post(
+                GROQ_API_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": GROQ_MODEL,
+                    "messages": messages,
+                    "temperature": 0.4,
+                    "max_tokens": 350,
+                },
+                timeout=12.0,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return data["choices"][0]["message"]["content"].strip()
+        except Exception as exc:
+            logger.warning("Groq REST fallback failed (%s); using lexical response.", exc)
+            return None
 
     def recommend_products(
         self,

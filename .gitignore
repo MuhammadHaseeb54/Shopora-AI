@@ -21,3 +21,6 @@ ecommerce-website/.env
 # OS & Logs
 .DS_Store
 *.log
+
+.vercel
+.env*

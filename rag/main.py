@@ -1,6 +1,11 @@
 import logging
 import os
+import sys
 from typing import Any, Dict, List, Optional
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -166,7 +171,7 @@ def health_check():
         "database": "sqlite",
         "product_count": len(products),
         "rag_mode": rag_service.mode,
-        "rag_initialized": rag_service.mode == "faiss_groq_rag",
+        "rag_initialized": rag_service.mode in ("faiss_groq_rag", "groq_rag"),
         "warning": rag_service.warning,
     }
 

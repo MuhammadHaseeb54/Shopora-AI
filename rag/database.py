@@ -9,7 +9,12 @@ logger = logging.getLogger("novashop.database")
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_PATH = os.path.join(SCRIPT_DIR, "data", "Product.json")
-DB_PATH = os.getenv("DATABASE_PATH", os.path.join(SCRIPT_DIR, "data", "novashop.db"))
+_DEFAULT_DB_PATH = (
+    "/tmp/novashop.db"
+    if os.getenv("VERCEL")
+    else os.path.join(SCRIPT_DIR, "data", "novashop.db")
+)
+DB_PATH = os.getenv("DATABASE_PATH", _DEFAULT_DB_PATH)
 
 
 @contextmanager

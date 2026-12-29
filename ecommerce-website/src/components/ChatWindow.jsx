@@ -66,7 +66,11 @@ const ChatWindow = () => {
 
       try {
         const data = await api.chat({ message: query, history });
-        setMode(data.mode === "faiss_groq_rag" ? "rag_llm" : "rag_api");
+        setMode(
+          data.mode === "faiss_groq_rag" || data.mode === "groq_rag"
+            ? "rag_llm"
+            : "rag_api"
+        );
 
         const enrichedProducts = (data.products || []).map((p) => {
           const local = allProducts.find((item) => item.id === p.id);

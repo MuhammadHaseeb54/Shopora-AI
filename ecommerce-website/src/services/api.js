@@ -1,8 +1,8 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:8000"
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "/api" : "http://localhost:8000")
 ).replace(/\/$/, "");
 
-async function request(path, options = {}, timeoutMs = 4500) {
+async function request(path, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -26,7 +26,7 @@ async function request(path, options = {}, timeoutMs = 4500) {
 export const api = {
   baseUrl: API_BASE_URL,
 
-  checkHealth: () => request("/health", { method: "GET" }, 2500),
+  checkHealth: () => request("/health", { method: "GET" }, 8000),
 
   getProducts: (params = {}) => {
     const qs = new URLSearchParams();
@@ -62,7 +62,7 @@ export const api = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      7000
+      15000
     ),
 
   getRecommendations: (payload) =>
@@ -97,7 +97,7 @@ export const api = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      7000
+      15000
     ),
 
   visualSearch: (file) => {
