@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="shoporaGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7557E8"/>
+      <stop offset="55%" stop-color="#5486E8"/>
+      <stop offset="100%" stop-color="#24B8CF"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="20" y1="22" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFD4E3"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#shoporaGrad)"/>
+  <path d="M22 24V20C22 14.477 26.477 10 32 10C37.523 10 42 14.477 42 20V24" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round"/>
+  <rect x="15" y="23" width="34" height="29" rx="8" fill="rgba(255,255,255,0.16)" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M32 28L34.4 34.6L41 37L34.4 39.4L32 46L29.6 39.4L23 37L29.6 34.6L32 28Z" fill="url(#sparkGrad)"/>
+</svg>

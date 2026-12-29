@@ -1,0 +1,23 @@
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Python / Backend
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+rag/faiss_index/
+rag/data/*.db
+
+# Secrets (keep .env.example committed)
+.env
+rag/.env
+ecommerce-website/.env
+
+# OS & Logs
+.DS_Store
+*.log
