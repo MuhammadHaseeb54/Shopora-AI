@@ -1,10 +1,19 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import { CartContext } from "../pages/_CartContext";
 
 const FALLBACK_IMG =
-  "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&h=500&fit=crop";
+  "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=500&h=500&fit=crop";
+
+const CARD_SWATCHES = [
+  { name: "Slate", hex: "#5F6F6D" },
+  { name: "Midnight", hex: "#1F263B" },
+  { name: "Plum", hex: "#7557E8" },
+  { name: "Garnet", hex: "#6B3A3A" },
+];
+
+const BACKDROP_TONES = ["lavender", "rose", "peach", "sky", "mint"];
 
 function getBadgeTone(badge = "") {
   const b = badge.toLowerCase();
@@ -15,7 +24,7 @@ function getBadgeTone(badge = "") {
   return "purple";
 }
 
-const ProductCard = ({ product, onQuickView, variant = "default" }) => {
+const ProductCard = ({ product, onQuickView }) => {
   const {
     addToCart,
     toggleWishlist,
@@ -23,8 +32,13 @@ const ProductCard = ({ product, onQuickView, variant = "default" }) => {
     toggleCompare,
     isInCompare,
   } = useContext(CartContext);
+
+  const [selectedColor, setSelectedColor] = useState(CARD_SWATCHES[0].name);
+  const [qty, setQty] = useState(1);
+
   const wishlisted = isInWishlist(product.id);
   const compared = isInCompare(product.id);
+  const backdropTone = BACKDROP_TONES[(Number(product.id) || 0) % BACKDROP_TONES.length];
 
   const handleWishlist = (e) => {
     e.preventDefault();
@@ -41,7 +55,7 @@ const ProductCard = ({ product, onQuickView, variant = "default" }) => {
   const handleQuickAdd = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(product, 1);
+    addToCart(product, qty, { color: selectedColor });
   };
 
   const handleQuickView = (e) => {
@@ -50,18 +64,24 @@ const ProductCard = ({ product, onQuickView, variant = "default" }) => {
     if (onQuickView) onQuickView(product);
   };
 
-  // Dark Featured Band Card (matching Template #9)
-  if (variant === "dark-featured") {
-    return (
-      <Motion.article
-        className="tpl-dark-card"
-        whileHover={{ y: -6 }}
-        transition={{ duration: 0.2, ease: "easeOut" }}
-      >
-        <Link to={`/product/${product.id}`} className="tpl-dark-img-wrap">
+  const specEntries = Object.entries(product.specifications || {}).slice(0, 2);
+
+  return (
+    <Motion.article
+      className="product-card studio-product-card"
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+    >
+      {/* Top Framed Image Area (inspired by Images #2 & #5) */}
+      <div className="studio-card-top">
+        <Link
+          to={`/product/${product.id}`}
+          className={`studio-img-frame frame-${backdropTone}`}
+        >
           <img
             src={product.image || FALLBACK_IMG}
             alt={product.name}
+            className="studio-product-img"
             loading="lazy"
             onError={(e) => {
               if (e.currentTarget.src !== FALLBACK_IMG) {
@@ -69,155 +89,130 @@ const ProductCard = ({ product, onQuickView, variant = "default" }) => {
               }
             }}
           />
+
           <span
-            className={`card-product-badge tone-${getBadgeTone(
-              product.badge || "Featured"
+            className={`studio-pill-badge tone-${getBadgeTone(
+              product.badge || "New"
             )}`}
           >
-            {product.badge || "Featured"}
+            {product.badge || "New"}
           </span>
-          <button
-            type="button"
-            className={`tpl-dark-heart ${wishlisted ? "wishlisted" : ""}`}
-            onClick={handleWishlist}
-            aria-label="Toggle wishlist"
-          >
-            {wishlisted ? "♥" : "♡"}
-          </button>
+
+          <div className="studio-card-icons">
+            <button
+              type="button"
+              className={`studio-mini-icon ${wishlisted ? "wishlisted" : ""}`}
+              onClick={handleWishlist}
+              aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+              title={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+            >
+              {wishlisted ? "♥" : "♡"}
+            </button>
+            <button
+              type="button"
+              className={`studio-mini-icon ${compared ? "active" : ""}`}
+              onClick={handleCompare}
+              aria-label="Compare product"
+              title="Compare side-by-side"
+            >
+              ⚖
+            </button>
+            {onQuickView && (
+              <button
+                type="button"
+                className="studio-mini-icon"
+                onClick={handleQuickView}
+                aria-label="Quick view"
+                title="Quick View"
+              >
+                👁
+              </button>
+            )}
+          </div>
         </Link>
+      </div>
 
-        <div className="tpl-dark-body">
-          <div className="tpl-dark-rating">
-            <span className="tpl-stars">★★★★★</span>
-            <span>
-              {Number(product.rating).toFixed(1)} ({product.reviews || 0})
-            </span>
-          </div>
-
-          <Link to={`/product/${product.id}`}>
-            <h3>{product.name}</h3>
-          </Link>
-
-          <p>{product.description}</p>
-
-          <div className="tpl-dark-footer">
-            <span className="tpl-dark-price">
-              ${Number(product.price).toFixed(2)}
-            </span>
-            <button
-              type="button"
-              className="tpl-dark-add-btn"
-              disabled={!product.inStock}
-              onClick={handleQuickAdd}
-            >
-              {product.inStock ? "Add to Cart" : "Sold Out"}
-            </button>
-          </div>
-        </div>
-      </Motion.article>
-    );
-  }
-
-  // Standard Clean Editorial Card (matching Templates #4 & #8)
-  return (
-    <Motion.article
-      className="product-card tpl-product-card"
-      whileHover={{ y: -5 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-    >
-      <Link to={`/product/${product.id}`} className="image-wrapper tpl-img-stage">
-        <img
-          src={product.image || FALLBACK_IMG}
-          alt={product.name}
-          className="product-image"
-          loading="lazy"
-          onError={(e) => {
-            if (e.currentTarget.src !== FALLBACK_IMG) {
-              e.currentTarget.src = FALLBACK_IMG;
-            }
-          }}
-        />
-
-        <div className="card-top-left-badges">
-          {product.badge ? (
-            <span
-              className={`card-product-badge tone-${getBadgeTone(product.badge)}`}
-            >
-              {product.badge}
-            </span>
-          ) : (
-            <span className="card-category-tag">{product.category}</span>
-          )}
-        </div>
-
-        <div className="card-top-actions">
-          <button
-            type="button"
-            className={`card-compare-btn ${compared ? "active" : ""}`}
-            onClick={handleCompare}
-            aria-label="Compare product"
-            title={compared ? "Remove from compare" : "Compare side-by-side"}
-          >
-            ⚖
-          </button>
-          {onQuickView && (
-            <button
-              type="button"
-              className="card-compare-btn"
-              onClick={handleQuickView}
-              aria-label="Quick view product"
-              title="Quick View"
-            >
-              👁
-            </button>
-          )}
-        </div>
-
-        {/* Bottom-of-Image Action Bar (matching Template #4) */}
-        <div className="tpl-img-action-bar">
-          <button
-            type="button"
-            className="tpl-img-cart-btn"
-            disabled={!product.inStock}
-            onClick={handleQuickAdd}
-          >
-            {product.inStock ? "🛒 Add to Cart" : "Out of Stock"}
-          </button>
-          <button
-            type="button"
-            className={`tpl-img-wish-btn ${wishlisted ? "wishlisted" : ""}`}
-            onClick={handleWishlist}
-            aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
-          >
-            {wishlisted ? "♥" : "♡"}
-          </button>
-        </div>
-      </Link>
-
-      <div className="product-content tpl-card-body">
-        <span className="tpl-card-cat">
-          {product.brand || product.category} • {product.category}
+      {/* Card Content */}
+      <div className="studio-card-body">
+        <span className="studio-card-brand">
+          {product.brand || product.category}
         </span>
 
         <Link to={`/product/${product.id}`} className="product-title-link">
           <h3>{product.name}</h3>
         </Link>
 
-        <div className="tpl-card-rating-row">
-          <span className="tpl-stars">
-            {"★".repeat(Math.round(product.rating || 4))}
+        {/* Clean 2-row mini specs (like Image #2) */}
+        {specEntries.length > 0 && (
+          <div className="studio-mini-specs">
+            {specEntries.map(([k, v]) => (
+              <div className="studio-spec-line" key={k}>
+                <span>{k}</span>
+                <strong>{String(v)}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Color Swatches + Inline Qty Stepper Row (like Images #2 & #5) */}
+        <div className="studio-swatches-row">
+          <div className="studio-swatch-group" aria-label="Color options">
+            {CARD_SWATCHES.map((sw) => (
+              <button
+                key={sw.name}
+                type="button"
+                className={`studio-swatch-dot ${
+                  selectedColor === sw.name ? "active" : ""
+                }`}
+                style={{ backgroundColor: sw.hex }}
+                onClick={() => setSelectedColor(sw.name)}
+                title={sw.name}
+                aria-label={`Color ${sw.name}`}
+              />
+            ))}
+          </div>
+
+          <div className="studio-qty-inline">
+            <button
+              type="button"
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              aria-label="Decrease quantity"
+            >
+              −
+            </button>
+            <span>{qty}</span>
+            <button
+              type="button"
+              onClick={() => setQty((q) => q + 1)}
+              aria-label="Increase quantity"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        {/* Price & Stars Row */}
+        <div className="studio-price-rating">
+          <span className="studio-price">
+            ${Number(product.price).toFixed(2)}
           </span>
-          <span className="tpl-rating-num">
-            {Number(product.rating).toFixed(1)} ({product.reviews || 0})
+          <span className="studio-stars-inline">
+            <span className="tpl-stars">
+              {"★".repeat(Math.round(product.rating || 4))}
+            </span>
+            <small>{product.reviews || 0} reviews</small>
           </span>
         </div>
 
-        <div className="tpl-card-price-row">
-          <span className="price">${Number(product.price).toFixed(2)}</span>
-          <span className={product.inStock ? "in-stock" : "out-stock"}>
-            {product.inStock ? "In Stock" : "Out of Stock"}
-          </span>
-        </div>
+        {/* Rounded Pill Add to Cart Button (matching Images #2 & #5) */}
+        <button
+          type="button"
+          className="studio-pill-cart-btn"
+          disabled={!product.inStock}
+          onClick={handleQuickAdd}
+        >
+          {product.inStock ? "Add to cart" : "Out of stock"}
+        </button>
       </div>
     </Motion.article>
   );
